@@ -24,12 +24,11 @@ from maa.tasker import TaskerEventSink
 from zhconv import convert
 
 from custom.action.inventory_reporting import (
-    ACCOUNT_PATH, AUTH_NODE_NAME, AUTO_UPLOAD_MODE, UploadSettings,
+    ACCOUNT_PATH, AUTH_NODE_NAME, AUTO_UPLOAD_MODE, DEFAULT_BASE_URL, UploadSettings,
     _parse_bound_account, resolve_token,
 )
 from utils.remote_file_sync import create_https_context
 
-ACHIEVEMENT_API_BASE_URL = "https://api.yuanhug.cn"
 ROOT = Path(__file__).resolve().parents[3] / "debug" / "achievement-scan"
 GAMES = {"dhy": "代号鸢", "ry": "如鸢"}
 SECTIONS = ("金兰之义", "恋念缠绵", "绣衣天下", "日理万机", "刀光剑影")
@@ -781,7 +780,7 @@ def fetch_catalog(game, previous=None):
     if isinstance(etag, str) and re.fullmatch(r'(?:W/)?"[a-fA-F0-9]{64}"', etag):
         headers["If-None-Match"] = etag
     req = request.Request(
-        ACHIEVEMENT_API_BASE_URL + "/open-api/achievements/scan-catalog?" + parse.urlencode({"game": game}),
+        DEFAULT_BASE_URL + "/open-api/achievements/scan-catalog?" + parse.urlencode({"game": game}),
         headers=headers,
     )
     try:
@@ -803,13 +802,13 @@ def scan_settings(context):
     token = resolve_token(str((node.get("attach") or {}).get("token") or "").strip())
     if not token:
         raise ScanBindingError("请填写百宝箱 YuanHub 连接码")
-    return UploadSettings(AUTO_UPLOAD_MODE, token, ACHIEVEMENT_API_BASE_URL)
+    return UploadSettings(AUTO_UPLOAD_MODE, token, DEFAULT_BASE_URL)
 
 
 def scan_binding(game, settings):
-    if not settings or settings.base_url != ACHIEVEMENT_API_BASE_URL:
+    if not settings or settings.base_url != DEFAULT_BASE_URL:
         raise ScanBindingError("缺少有效连接配置")
-    req = request.Request(ACHIEVEMENT_API_BASE_URL + ACCOUNT_PATH, headers={"Authorization": "Bearer " + settings.token})
+    req = request.Request(DEFAULT_BASE_URL + ACCOUNT_PATH, headers={"Authorization": "Bearer " + settings.token})
     with yuanhub_opener().open(req, timeout=8) as response:
         body = response.read().decode("utf-8")
     account = _parse_bound_account(body)
@@ -851,7 +850,7 @@ def send_scan(settings, account_id, game, records, *, review_revisions=None):
         {"Authorization": "Bearer " + settings.token, "Content-Type": "application/json; charset=utf-8"},
         method="POST",
     )
-    if settings.base_url != ACHIEVEMENT_API_BASE_URL:
+    if settings.base_url != DEFAULT_BASE_URL:
         raise ValueError("同步地址不匹配")
     opener = yuanhub_opener()
     with opener.open(req, timeout=30) as response:
